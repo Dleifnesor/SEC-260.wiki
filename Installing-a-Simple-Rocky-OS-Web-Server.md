@@ -169,6 +169,5 @@ Once your web server is running, you can:
 - Install additional modules as needed
 
 ## Resources
-- [[Apache HTTP Server Documentation](https://httpd.apache.org/docs/)](https://httpd.apache.org/docs/)
-- [[Rocky Linux Documentation](https://docs.rockylinux.org/)](https://docs.rockylinux.org/)
-- [[RHEL System Administrator's Guide](https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/9/html/system_administrators_guide/)](https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/9/html/system_administrators_guide/)
+- [Apache HTTP Server Documentation](https://httpd.apache.org/docs/)
+- [Rocky Linux Documentation](https://docs.rockylinux.org/)
