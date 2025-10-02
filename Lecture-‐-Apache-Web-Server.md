@@ -1,4 +1,4 @@
-What is a web server?
+## What is a web server?
 
 A web server is a server agent which responds to web requests from users
 
