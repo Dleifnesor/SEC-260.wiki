@@ -108,13 +108,13 @@ C:\Windows\System32\drivers\etc\hosts
 
 Add entries (replace with your server IP):
 ```
-10.0.x.x    daniel.com
-10.0.x.x    rosenfield.com
+10.0.17.153    daniel.com
+10.0.17.153    rosenfield.com
 ```
 
 ### 2. Test with Telnet
 ```bash
-telnet 10.0.x.x 80
+telnet 10.0.17.153 80
 GET / HTTP/1.1
 Host: rosenfield.com
 [press enter twice]
