@@ -130,8 +130,13 @@ Navigate to:
 ## Submission Requirements
 
 1. Screenshots of webpages loaded OR successful telnet sessions
+
+<img width="409" height="616" alt="image" src="https://github.com/user-attachments/assets/53017e36-b7ea-4968-8100-1b912f9ed14f" />
+
 2. Screenshots of `cat` output from both vhost config files:
    ```bash
    cat /etc/httpd/conf.d/daniel.com.conf
    cat /etc/httpd/conf.d/rosenfield.com.conf
    ```
+
+<img width="671" height="445" alt="image" src="https://github.com/user-attachments/assets/1c5dfe84-62ef-418d-a92c-84581c9e297a" />
