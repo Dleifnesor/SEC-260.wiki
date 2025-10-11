@@ -1,0 +1,125 @@
+# Apache Virtual Hosts Configuration
+
+## I. Initial Virtual Host Setup
+
+### 1. Install and Start Apache
+```bash
+sudo dnf install httpd
+sudo systemctl start httpd
+sudo systemctl enable httpd
+sudo firewall-cmd --permanent --add-service=http
+sudo firewall-cmd --reload
+```
+
+### 2. Create Virtual Hosts Directory Structure
+```bash
+sudo mkdir -p /var/www/vhosts
+sudo mkdir -p /var/www/vhosts/rosenfield.com/html
+```
+
+### 3. Create Index File
+```bash
+sudo nano /var/www/vhosts/rosenfield.com/html/index.html
+```
+```html
+Hello from rosenfield.com
+```
+
+### 4. Configure Virtual Host
+```bash
+sudo nano /etc/httpd/conf.d/rosenfield.com.conf
+```
+```apache
+<VirtualHost *:80>
+    DocumentRoot "/var/www/vhosts/rosenfield.com/html"
+    ServerName rosenfield.com
+    ServerAlias www.rosenfield.com
+    <Directory /var/www/vhosts/rosenfield.com/html>
+        AllowOverride All
+        Options Indexes FollowSymLinks
+        Require all granted
+    </Directory>
+</VirtualHost>
+```
+
+### 5. Restart Apache
+```bash
+sudo systemctl restart httpd
+```
+
+## II. Second Virtual Host
+
+### 1. Create Directory and Index
+```bash
+sudo mkdir -p /var/www/vhosts/daniel.com/html
+sudo nano /var/www/vhosts/daniel.com/html/index.html
+```
+```html
+Hello from daniel.com
+```
+
+### 2. Configure Virtual Host
+```bash
+sudo nano /etc/httpd/conf.d/daniel.com.conf
+```
+```apache
+<VirtualHost *:80>
+    DocumentRoot "/var/www/vhosts/daniel.com/html"
+    ServerName daniel.com
+    ServerAlias www.daniel.com
+    <Directory /var/www/vhosts/daniel.com/html>
+        AllowOverride All
+        Options Indexes FollowSymLinks
+        Require all granted
+    </Directory>
+</VirtualHost>
+```
+
+### 3. Restart Apache
+```bash
+sudo systemctl restart httpd
+```
+
+## III. Client Configuration
+
+### 1. Edit Hosts File
+
+**Linux (Kali):**
+```bash
+sudo nano /etc/hosts
+```
+
+**Windows:**
+```
+C:\Windows\System32\drivers\etc\hosts
+```
+
+Add entries (replace with your server IP):
+```
+10.0.x.x    daniel.com
+10.0.x.x    rosenfield.com
+```
+
+### 2. Test with Telnet
+```bash
+telnet 10.0.x.x 80
+GET / HTTP/1.1
+Host: rosenfield.com
+[press enter twice]
+```
+
+Repeat for `daniel.com`
+
+### 3. Test with Web Browser
+Navigate to:
+- `http://daniel.com`
+- `http://rosenfield.com`
+
+## Submission Requirements
+
+1. Screenshots of webpages loaded OR successful telnet sessions
+2. Screenshots of `cat` output from both vhost config files:
+   ```bash
+   cat /etc/httpd/conf.d/daniel.com.conf
+   cat /etc/httpd/conf.d/rosenfield.com.conf
+   ```
