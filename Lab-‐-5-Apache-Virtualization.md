@@ -47,6 +47,18 @@ sudo nano /etc/httpd/conf.d/rosenfield.com.conf
 sudo systemctl restart httpd
 ```
 
+### 6. Get Server IP Address
+```bash
+ip addr show
+```
+Look for the `inet` line under your network interface (e.g., `ensi8`). Note this IP address for client configuration.
+
+Example output:
+```
+inet 10.0.17.153/24 brd 10.0.17.255 scope global dynamic noprefixroute ensi8
+```
+Your server IP: **10.0.17.153**
+
 ## II. Second Virtual Host
 
 ### 1. Create Directory and Index
