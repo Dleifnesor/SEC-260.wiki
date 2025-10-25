@@ -1,8 +1,3 @@
-# ModSecurity Lab : Installation and Configuration
-
-## Overview
-
-ModSecurity is an open-source Web Application Firewall (WAF) that integrates with Apache as a module. This lab guides you through installing and configuring ModSecurity with the Core Rule Set (CRS) to protect web applications.
 
 ## Protection Features
 
@@ -34,12 +29,36 @@ The ModSecurity Core Rules provide comprehensive protection through:
    echo "Hello World" > /var/www/html/index.html
    ```
 
-3. **Baseline Testing**
+3. **Determine Your Server IP Address**
+   
+   First, find your web server's IP address:
+   
+   ```bash
+   ip a
+   ```
+   
+   Look for your primary network interface (usually `ens18`, `eth0`, or similar) and note the IPv4 address.
+   
+   **Example Output:**
+   ```
+   ens18: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+       link/ether bc:24:11:af:01:5d brd ff:ff:ff:ff:ff:ff
+       altname enp0s18
+       inet 10.0.17.153/24 brd 10.0.17.255 scope global dynamic noprefixroute ens18
+   ```
+   
+   In this example, the server IP is **10.0.17.153**
+
+4. **Baseline Testing**
    
    Before installing ModSecurity, test these simulated attack URLs from a browser and record the results:
    
-   - `http://server-IP/?../../boot`
-   - `http://server-IP/?<script>XSS Attack</script>`
+   - `http://YOUR-SERVER-IP/?../../boot`
+   - `http://YOUR-SERVER-IP/?<script>XSS Attack</script>`
+   
+   **Example with IP 10.0.17.153:**
+   - `http://10.0.17.153/?../../boot`
+   - `http://10.0.17.153/?<script>XSS Attack</script>`
    
    These baseline tests will help you compare behavior after ModSecurity is enabled.
 
@@ -214,10 +233,16 @@ Submit screenshots showing:
 
 After installation, retest the simulated attack URLs from the Pre-Lab Setup:
 
-- `http://server-IP/?../../boot`
-- `http://server-IP/?<script>XSS Attack</script>`
+**Using your server IP (example: 10.0.17.153):**
+- `http://10.0.17.153/?../../boot`
+- `http://10.0.17.153/?<script>XSS Attack</script>`
 
 Compare the results with your baseline tests. ModSecurity should now detect and log (or block) these attack patterns.
+
+**What to look for:**
+- Check `/var/log/httpd/modsec_audit.log` for detected attacks
+- Compare HTTP response codes (before vs after ModSecurity)
+- Note any blocked requests or modified responses
 
 ---
 
@@ -247,3 +272,4 @@ Compare the results with your baseline tests. ModSecurity should now detect and 
 - [ModSecurity Official Website](http://www.modsecurity.org/)
 - [OWASP ModSecurity Core Rule Set](https://coreruleset.org/)
 - [ModSecurity Reference Manual](https://github.com/SpiderLabs/ModSecurity/wiki/Reference-Manual)
+
