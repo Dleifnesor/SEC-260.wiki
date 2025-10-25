@@ -52,11 +52,7 @@ The ModSecurity Core Rules provide comprehensive protection through:
 4. **Baseline Testing**
    
    Before installing ModSecurity, test these simulated attack URLs from a browser and record the results:
-   
-   - `http://YOUR-SERVER-IP/?../../boot`
-   - `http://YOUR-SERVER-IP/?<script>XSS Attack</script>`
-   
-   **Example with IP 10.0.17.153:**
+ 
    - `http://10.0.17.153/?../../boot`
    - `http://10.0.17.153/?<script>XSS Attack</script>`
    
