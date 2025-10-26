@@ -55,7 +55,7 @@ curl http://10.0.17.153
 1. Install required dependencies:
 ```bash
 sudo dnf install epel-release -y
-sudo dnf install httpd-devel gcc make -y
+sudo dnf install httpd-devel gcc make wget unzip git -y
 ```
 
 2. Download and compile mod_evasive:
@@ -66,18 +66,62 @@ unzip master.zip
 cd mod_evasive-master
 ```
 
-3. Compile and install:
+3. **Fix compatibility issues with Apache 2.4+:**
+
+The original mod_evasive code needs to be patched for Apache 2.4+. Edit the file:
+```bash
+vi mod_evasive20.c
+```
+
+Replace all instances of `->remote_ip` with `->client_ip` and `->remote_host` with `->client_addr`:
+
+```bash
+sed -i 's/->remote_ip/->client_ip/g' mod_evasive20.c
+sed -i 's/r->connection->remote_host/r->connection->client_addr->hostname/g' mod_evasive20.c
+```
+
+Or use this automated patch:
+```bash
+cat > apache24.patch << 'EOF'
+--- mod_evasive20.c.orig
++++ mod_evasive20.c
+@@ -165,7 +165,7 @@
+         }
+ 
+         /* BEGIN DEBUG */
+-        ntt_insert(hit_list, r->connection->remote_ip, time(NULL));
++        ntt_insert(hit_list, r->connection->client_ip, time(NULL));
+         /* END DEBUG */
+ 
+         return OK;
+@@ -173,7 +173,7 @@
+ 
+     /* BEGIN DEBUG */
+     if (snprintf(filename, sizeof (filename), "%s/dos-%s", log_dir != NULL ? log_dir : DEFAULT_LOG_DIR,
+-                 r->connection->remote_ip) < 0) {
++                 r->connection->client_ip) < 0) {
+         return OK;
+     }
+     /* END DEBUG */
+EOF
+
+patch -p0 < apache24.patch
+```
+
+4. Compile and install:
 ```bash
 sudo apxs -cia mod_evasive20.c
 ```
 
-4. Create configuration file:
+5. Create configuration file:
 ```bash
 sudo vi /etc/httpd/conf.d/mod_evasive.conf
 ```
 
-Add the following content:
+Add the following content (note: when compiled from source, it creates `mod_evasive20.so`, not `mod_evasive24.so`):
 ```apache
+LoadModule evasive20_module modules/mod_evasive20.so
+
 <IfModule mod_evasive20.c>
     DOSHashTableSize 3097
     DOSPageCount 2
@@ -109,13 +153,19 @@ If mod_evasive proves difficult, you can use:
 
 Check the module file exists:
 
+**If compiled from source (mod_evasive20.so):**
 ```bash
 ls -la /usr/lib64/httpd/modules/mod_evasive20.so
 ```
 
-Or for 32-bit:
+**If installed from RPM (mod_evasive24.so):**
 ```bash
-ls -la /usr/lib/httpd/modules/mod_evasive20.so
+ls -la /usr/lib64/httpd/modules/mod_evasive24.so
+```
+
+Or for 32-bit systems:
+```bash
+ls -la /usr/lib/httpd/modules/mod_evasive*.so
 ```
 
 ## Step 2 - Verifying the Installation
@@ -141,9 +191,16 @@ Check that the module is configured to load:
 cat /etc/httpd/conf.d/mod_evasive.conf | head -n 5
 ```
 
-The first line should be (will be automatically added if you compiled from source):
+The first line should be (varies based on installation method):
+
+**If compiled from source:**
 ```apache
 LoadModule evasive20_module modules/mod_evasive20.so
+```
+
+**If installed from RPM:**
+```apache
+LoadModule evasive20_module modules/mod_evasive24.so
 ```
 
 If not present, add it manually at the top of `/etc/httpd/conf.d/mod_evasive.conf`:
@@ -325,7 +382,7 @@ sudo systemctl restart httpd
 **Example Configuration:**
 
 ```apache
-<IfModule mod_evasive20.c>
+<IfModule mod_evasive24.c>
     DOSHashTableSize 3097
     DOSPageCount 2
     DOSPageInterval 20
@@ -384,6 +441,31 @@ Or use the test.pl script again.
 | DOSWhitelist | none | IPs exempt from blocking |
 
 ## Troubleshooting
+
+### Compilation Error: 'conn_rec' has no member named 'remote_ip'
+
+This error occurs because Apache 2.4+ changed the structure member names. Apply the patch described in Step 1, Option 1:
+
+```bash
+cd /tmp/mod_evasive-master
+sed -i 's/->remote_ip/->client_ip/g' mod_evasive20.c
+sed -i 's/r->connection->remote_host/r->connection->client_addr->hostname/g' mod_evasive20.c
+```
+
+Then recompile:
+```bash
+sudo apxs -cia mod_evasive20.c
+```
+
+### Alternative: Use Pre-Patched Fork
+
+If the manual patching doesn't work, try this pre-patched fork:
+```bash
+cd /tmp
+git clone https://github.com/shivaas/mod_evasive.git
+cd mod_evasive
+sudo apxs -cia mod_evasive20.c
+```
 
 ### Compilation Issues
 
