@@ -1,14 +1,5 @@
 # Apache mod_evasive Lab: DoS Protection
 
-## Lab Environment
-
-**Server IP Address:** `10.0.17.153`  
-**Operating System:** Rocky Linux  
-**Web Server:** Apache (httpd)  
-**Test URL:** `http://10.0.17.153`
-
----
-
 ## Overview
 
 The **mod_evasive** Apache module (formerly known as mod_dosevasive) provides protection against DoS (Denial of Service), DDoS (Distributed Denial of Service), and brute force attacks on Apache web servers. It works by monitoring requests and taking evasive action when attack patterns are detected.
@@ -84,8 +75,6 @@ When these conditions are met:
 
 ### Step 1: Install mod_evasive
 
-### Step 1: Install mod_evasive
-
 **Important: Rocky Linux Installation Issues**
 
 mod_evasive is not available in the standard EPEL repository for Rocky Linux 8/9. Follow the method that works for your system.
@@ -150,10 +139,33 @@ unzip master.zip
 cd mod_evasive-master
 
 # Compile and install
-sudo apxs -cia mod_evasive24.c
+# Note: The source file is mod_evasive20.c, not mod_evasive24.c
+sudo apxs -cia mod_evasive20.c
 
+# The module will be installed as mod_evasive24.so
 # Verify installation
 ls -l /usr/lib64/httpd/modules/mod_evasive24.so
+
+# Create configuration file
+cat > /etc/httpd/conf.d/mod_evasive.conf << 'EOF'
+<IfModule mod_evasive24.c>
+    LoadModule evasive20_module modules/mod_evasive24.so
+    
+    DOSHashTableSize    3097
+    DOSPageCount        2
+    DOSPageInterval     1
+    DOSSiteCount        50
+    DOSSiteInterval     1
+    DOSBlockingPeriod   10
+    DOSLogDir           "/tmp"
+</IfModule>
+EOF
+
+# Restart Apache
+systemctl restart httpd
+
+# Verify module is loaded
+httpd -M | grep evasive
 ```
 
 ---
@@ -290,33 +302,6 @@ fail2ban-client status apache-badbots
 
 ---
 
-### Step 1 (Original): Install mod_evasive (CentOS 7 Only)
-
-**For CentOS 7:**
-
-Since EPEL no longer includes mod_evasive, install directly from the Fedora repository:
-
-```bash
-sudo rpm -ivh http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
-```
-
-**Verify EPEL repository (if using):**
-
-```bash
-yum repolist
-```
-
-**Alternative: Try installing from EPEL first:**
-
-```bash
-dnf install epel-release -y
-dnf install mod_evasive -y
-```
-
-If the package is not found, use the direct RPM installation method above.
-
----
-
 ### Step 2: Verify the Installation
 
 **Check Configuration File:**
@@ -368,29 +353,48 @@ systemctl restart httpd
 **Install Perl (required for test script):**
 
 ```bash
-yum install -y perl
+sudo dnf install -y perl
 ```
 
 **Locate the Test Script:**
 
-The test script is installed at:
+The test script location varies by installation method:
+
 ```bash
+# Try these locations:
 ls -l /usr/share/doc/mod_evasive-1.10.1/test.pl
+ls -l /usr/share/doc/mod_evasive*/test.pl
+```
+
+If not found, search for it:
+```bash
+find /usr/share/doc -name "test.pl" 2>/dev/null
+```
+
+Or find the mod_evasive documentation directory:
+```bash
+ls /usr/share/doc/ | grep evasive
 ```
 
 **Review the Test Script:**
 
+Once you locate the test.pl file, view it:
 ```bash
-more /usr/share/doc/mod_evasive-1.10.1/test.pl
+more /usr/share/doc/mod_evasive*/test.pl
 ```
+
+Or if you found it in a different location, use that path.
 
 The script makes 100 rapid requests to trigger mod_evasive's protection.
 
 **Run the Test:**
 
 ```bash
-perl /usr/share/doc/mod_evasive-1.10.1/test.pl
+# Use the path where you found test.pl
+perl /usr/share/doc/mod_evasive*/test.pl
 ```
+
+**Note:** If the script is not found, you can create a simple test script manually (see alternative testing methods at the end of this section).
 
 **Expected output:**
 ```
@@ -413,9 +417,9 @@ If you receive `400 Bad Request` instead of `403 Forbidden`, the Apache server m
 
 **Fix Option 1: Update Line Endings**
 
-Edit the test script:
+Edit the test script (adjust path as needed):
 ```bash
-vi /usr/share/doc/mod_evasive-1.10.1/test.pl
+vi /usr/share/doc/mod_evasive*/test.pl
 ```
 
 Change `\n\n` to `\r\n\r\n` in the HTTP request section.
@@ -424,7 +428,56 @@ Change `\n\n` to `\r\n\r\n` in the HTTP request section.
 
 Update the HTTP request in the script to include a Host header:
 ```perl
-print SOCK "GET / HTTP/1.1\r\nHost:test.co\r\n\r\n";
+print SOCK "GET / HTTP/1.1\r\nHost:10.0.17.153\r\n\r\n";
+```
+
+Replace `10.0.17.153` with your actual server IP address.
+
+---
+
+### Alternative: Create Your Own Test Script
+
+If the test.pl script is not available, create your own:
+
+```bash
+vi /tmp/test_mod_evasive.pl
+```
+
+Add this content:
+```perl
+#!/usr/bin/perl
+
+use IO::Socket;
+use strict;
+
+my $target = "127.0.0.1";  # Change this to your server IP if testing remotely
+my $port = 80;
+
+print "Testing mod_evasive on $target:$port\n";
+
+for (my $i = 0; $i < 100; $i++) {
+    my $sock = new IO::Socket::INET(
+        PeerAddr => $target,
+        PeerPort => $port,
+        Proto => 'tcp'
+    );
+    
+    if (!$sock) {
+        print "Could not connect to $target:$port\n";
+        exit;
+    }
+    
+    print $sock "GET / HTTP/1.1\r\nHost: $target\r\n\r\n";
+    my $response = <$sock>;
+    print "$response";
+    close($sock);
+}
+```
+
+Make it executable and run:
+```bash
+chmod +x /tmp/test_mod_evasive.pl
+perl /tmp/test_mod_evasive.pl
 ```
 
 ---
