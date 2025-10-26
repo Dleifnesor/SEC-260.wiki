@@ -6,6 +6,8 @@ This lab demonstrates the installation and configuration of mod_evasive on an Ap
 
 **Server IP:** 10.0.17.153
 
+**Important Note for Rocky Linux 9:** mod_evasive is not available in the standard Rocky Linux 9 EPEL repositories. This guide provides multiple installation options including compiling from source, using older RPM packages, or alternative tools like fail2ban or mod_qos.
+
 ### How mod_evasive Works
 
 The module creates an internal dynamic table of IP addresses and URIs, denying any single IP address from:
@@ -46,23 +48,74 @@ curl http://10.0.17.153
 
 ### Install EPEL Repository and mod_evasive
 
-For Rocky Linux, install mod_evasive directly from the EPEL repository:
+**Note:** mod_evasive is not available in Rocky Linux 9 EPEL repositories. We have several alternatives:
+
+#### Option 1: Compile from Source (Recommended)
+
+1. Install required dependencies:
+```bash
+sudo dnf install epel-release -y
+sudo dnf install httpd-devel gcc make -y
+```
+
+2. Download and compile mod_evasive:
+```bash
+cd /tmp
+wget https://github.com/jzdziarski/mod_evasive/archive/master.zip
+unzip master.zip
+cd mod_evasive-master
+```
+
+3. Compile and install:
+```bash
+sudo apxs -cia mod_evasive24.c
+```
+
+4. Create configuration file:
+```bash
+sudo vi /etc/httpd/conf.d/mod_evasive.conf
+```
+
+Add the following content:
+```apache
+<IfModule mod_evasive24.c>
+    DOSHashTableSize 3097
+    DOSPageCount 2
+    DOSPageInterval 1
+    DOSSiteCount 50
+    DOSSiteInterval 1
+    DOSBlockingPeriod 10
+    DOSLogDir "/tmp"
+    DOSEmailNotify root@localhost
+    DOSWhitelist 127.0.0.1
+</IfModule>
+```
+
+#### Option 2: Use CentOS 7 RPM Package
 
 ```bash
 sudo dnf install epel-release -y
-sudo dnf install mod_evasive -y
+wget http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+sudo rpm -ivh mod_evasive-1.10.1-22.el7.x86_64.rpm --nodeps
 ```
 
-Alternative method using direct RPM (if needed):
+#### Option 3: Use Alternative - mod_qos or fail2ban
+
+If mod_evasive proves difficult, you can use:
+- **mod_qos** - Quality of Service module with DoS protection
+- **fail2ban** - Ban IPs based on Apache log patterns
+
+### Verify Installation
+
+Check the module file exists:
 
 ```bash
-sudo rpm -ivh http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+ls -la /usr/lib64/httpd/modules/mod_evasive24.so
 ```
 
-### Verify Repository
-
+Or for 32-bit:
 ```bash
-dnf repolist
+ls -la /usr/lib/httpd/modules/mod_evasive24.so
 ```
 
 ## Step 2 - Verifying the Installation
@@ -88,12 +141,12 @@ Check that the module is configured to load:
 cat /etc/httpd/conf.d/mod_evasive.conf | head -n 5
 ```
 
-The first line should be:
-```
+The first line should be (will be automatically added if you compiled from source):
+```apache
 LoadModule evasive20_module modules/mod_evasive24.so
 ```
 
-If not present, add it manually:
+If not present, add it manually at the top of `/etc/httpd/conf.d/mod_evasive.conf`:
 
 ```bash
 sudo vi /etc/httpd/conf.d/mod_evasive.conf
@@ -126,13 +179,23 @@ sudo dnf install -y perl
 
 ### Locate Test Script
 
-The test script is installed at:
+**If you compiled from source:**
+```bash
+ls /tmp/mod_evasive-master/test.pl
 ```
-/usr/share/doc/mod_evasive-1.10.1/test.pl
+
+**If you installed from RPM:**
+```bash
+ls /usr/share/doc/mod_evasive-1.10.1/test.pl
 ```
 
 ### Review Test Script
 
+```bash
+more /tmp/mod_evasive-master/test.pl
+```
+
+Or if installed from RPM:
 ```bash
 more /usr/share/doc/mod_evasive-1.10.1/test.pl
 ```
@@ -140,7 +203,28 @@ more /usr/share/doc/mod_evasive-1.10.1/test.pl
 ### Execute Test Script
 
 ```bash
+perl /tmp/mod_evasive-master/test.pl
+```
+
+Or if installed from RPM:
+```bash
 perl /usr/share/doc/mod_evasive-1.10.1/test.pl
+```
+
+**Alternative Test Method (if test.pl is not available):**
+
+Create your own simple test script:
+```bash
+cat > /tmp/test_evasive.sh << 'EOF'
+#!/bin/bash
+for i in {1..100}; do
+    curl -I http://10.0.17.153 2>&1 | grep "HTTP"
+    sleep 0.01
+done
+EOF
+
+chmod +x /tmp/test_evasive.sh
+/tmp/test_evasive.sh
 ```
 
 Expected output:
@@ -300,6 +384,18 @@ Or use the test.pl script again.
 | DOSWhitelist | none | IPs exempt from blocking |
 
 ## Troubleshooting
+
+### Compilation Issues
+
+If `apxs` is not found:
+```bash
+sudo dnf install httpd-devel -y
+```
+
+If compilation fails, ensure Apache development headers are installed:
+```bash
+sudo dnf groupinstall "Development Tools" -y
+```
 
 ### Module Not Loading
 
