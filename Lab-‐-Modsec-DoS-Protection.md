@@ -53,7 +53,7 @@ When these conditions are met:
    systemctl status httpd
    ```
    
-   Test in a browser: `http://YOUR-SERVER-IP`
+   Test in a browser: `http://10.0.17.153`
 
 ---
 
@@ -291,7 +291,7 @@ Now let's explore and customize mod_evasive's behavior through its configuration
    ```
 
 5. **Test from your workstation:**
-   - Open your web server in a browser: `http://YOUR-SERVER-IP`
+   - Open your web server in a browser: `http://10.0.17.153`
    - Refresh the page quickly 3 times
    - You should receive a **403 Forbidden** after the 2nd reload
 
@@ -456,12 +456,12 @@ Here's a complete example of a customized `mod_evasive.conf`:
 
 **Method 2: Command Line with curl**
 ```bash
-for i in {1..20}; do curl -I http://YOUR-SERVER-IP; done
+for i in {1..20}; do curl -I http://10.0.17.153; done
 ```
 
 **Method 3: Apache Bench (ab)**
 ```bash
-ab -n 100 -c 10 http://YOUR-SERVER-IP/
+ab -n 100 -c 10 http://10.0.17.153/
 ```
 
 ---
