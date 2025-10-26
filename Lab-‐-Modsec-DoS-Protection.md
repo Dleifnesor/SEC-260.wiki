@@ -68,7 +68,7 @@ cd mod_evasive-master
 
 3. Compile and install:
 ```bash
-sudo apxs -cia mod_evasive24.c
+sudo apxs -cia mod_evasive20.c
 ```
 
 4. Create configuration file:
