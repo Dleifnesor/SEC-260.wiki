@@ -1,0 +1,642 @@
+# Apache mod_evasive Lab: DoS Protection
+
+## Overview
+
+The **mod_evasive** Apache module (formerly known as mod_dosevasive) provides protection against DoS (Denial of Service), DDoS (Distributed Denial of Service), and brute force attacks on Apache web servers. It works by monitoring requests and taking evasive action when attack patterns are detected.
+
+## How mod_evasive Works
+
+mod_evasive creates an internal dynamic table of IP addresses and URIs, then denies any single IP address from:
+
+- **Requesting the same page more than a few times per second**
+- **Making more than 50 concurrent requests on the same child per second**
+- **Making any requests while temporarily blocklisted**
+
+When these conditions are met:
+- A **403 Forbidden** response is sent
+- The IP address is logged to syslog
+- Optional email notifications can be sent
+- System commands can be executed to block the IP
+
+---
+
+## Prerequisites
+
+- Apache web server from the ModSecurity Lab (or a fresh Apache installation)
+- Rocky Linux or CentOS system
+- Root or sudo access
+
+### Pre-Lab Setup
+
+1. **Remove the Apache "Testing 123" Page** (if not done already)
+   
+   Edit the welcome configuration:
+   ```bash
+   vi /etc/httpd/conf.d/welcome.conf
+   ```
+   
+   Comment out all lines between `<LocationMatch...` and `</Directory>` by adding `#` at the start of each line.
+
+2. **Verify index.html exists:**
+   ```bash
+   ls -l /var/www/html/index.html
+   ```
+   
+   If it doesn't exist, create one:
+   ```bash
+   echo "Hello World" > /var/www/html/index.html
+   ```
+
+3. **Restart Apache and verify access:**
+   ```bash
+   systemctl restart httpd
+   systemctl status httpd
+   ```
+   
+   Test in a browser: `http://YOUR-SERVER-IP`
+
+---
+
+## Important Note: Rocky Linux vs CentOS
+
+> **Document Drift Alert:** Since you're using Rocky Linux instead of CentOS, mod_evasive is no longer available in the standard EPEL repository. You'll need to install it from an alternative source or use a similar DoS protection tool.
+>
+> **Alternative Options:**
+> - Install mod_evasive from an alternative repository (instructions below)
+> - Use **fail2ban** with Apache module
+> - Use **mod_qos** for request rate limiting
+> - Script your own solution
+>
+> **Focus on:** Understanding the techniques and concepts, not just the specific tool.
+
+---
+
+## Installation Steps
+
+### Step 1: Install mod_evasive
+
+**For CentOS 7 / Rocky Linux:**
+
+Since EPEL no longer includes mod_evasive, install directly from the Fedora repository:
+
+```bash
+sudo rpm -ivh http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+```
+
+**Verify EPEL repository (if using):**
+
+```bash
+yum repolist
+```
+
+**Alternative: Try installing from EPEL first:**
+
+```bash
+dnf install epel-release -y
+dnf install mod_evasive -y
+```
+
+If the package is not found, use the direct RPM installation method above.
+
+---
+
+### Step 2: Verify the Installation
+
+**Check Configuration File:**
+
+```bash
+ls -al /etc/httpd/conf.d/mod_evasive.conf
+```
+
+**Expected output:**
+```
+-rw-r--r-- 1 root root 3473 Jul 21 01:41 /etc/httpd/conf.d/mod_evasive.conf
+```
+
+**Verify LoadModule Directive:**
+
+Open the configuration file:
+```bash
+cat /etc/httpd/conf.d/mod_evasive.conf
+```
+
+Look for the following line at the top:
+```apache
+LoadModule evasive20_module modules/mod_evasive24.so
+```
+
+If this line is missing, add it to the top of the file.
+
+**Verify Module is Loaded:**
+
+```bash
+sudo httpd -M | grep evasive
+```
+
+**Expected output:**
+```
+evasive20_module (shared)
+```
+
+---
+
+### Step 3: Test mod_evasive
+
+**Restart Apache:**
+
+```bash
+systemctl restart httpd
+```
+
+**Install Perl (required for test script):**
+
+```bash
+yum install -y perl
+```
+
+**Locate the Test Script:**
+
+The test script is installed at:
+```bash
+ls -l /usr/share/doc/mod_evasive-1.10.1/test.pl
+```
+
+**Review the Test Script:**
+
+```bash
+more /usr/share/doc/mod_evasive-1.10.1/test.pl
+```
+
+The script makes 100 rapid requests to trigger mod_evasive's protection.
+
+**Run the Test:**
+
+```bash
+perl /usr/share/doc/mod_evasive-1.10.1/test.pl
+```
+
+**Expected output:**
+```
+HTTP/1.1 200 OK
+HTTP/1.1 200 OK
+HTTP/1.1 403 Forbidden
+HTTP/1.1 403 Forbidden
+HTTP/1.1 403 Forbidden
+HTTP/1.1 403 Forbidden
+...
+```
+
+The `403 Forbidden` responses indicate mod_evasive is blocking the requests.
+
+---
+
+### Troubleshooting: 400 Bad Request Errors
+
+If you receive `400 Bad Request` instead of `403 Forbidden`, the Apache server may be expecting a proper Host header.
+
+**Fix Option 1: Update Line Endings**
+
+Edit the test script:
+```bash
+vi /usr/share/doc/mod_evasive-1.10.1/test.pl
+```
+
+Change `\n\n` to `\r\n\r\n` in the HTTP request section.
+
+**Fix Option 2: Add Host Header**
+
+Update the HTTP request in the script to include a Host header:
+```perl
+print SOCK "GET / HTTP/1.1\r\nHost:test.co\r\n\r\n";
+```
+
+---
+
+### Check System Logs
+
+**For CentOS/older systems:**
+```bash
+tail /var/log/messages
+```
+
+**For Rocky Linux (systemd-based):**
+```bash
+journalctl -u httpd -n 50
+```
+
+Or check the Apache error log:
+```bash
+tail -f /var/log/httpd/error_log
+```
+
+**Expected log entry:**
+```
+Jul 29 00:11:18 servername mod_evasive[18290]: Blacklisting address 127.0.0.1: possible DoS attack.
+```
+
+---
+
+## Submission Requirement #1
+
+**Screenshot of the log file showing that the IP was denied/blacklisted**
+
+---
+
+## Step 4: Customize mod_evasive Configuration
+
+Now let's explore and customize mod_evasive's behavior through its configuration file.
+
+### Understanding Configuration Parameters
+
+**Key Settings in `/etc/httpd/conf.d/mod_evasive.conf`:**
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `DOSHashTableSize` | Size of hash table tracking IP addresses | 3097 |
+| `DOSPageCount` | Max requests for same page during interval | 2 |
+| `DOSPageInterval` | Time interval for page count (seconds) | 1 |
+| `DOSSiteCount` | Max requests for any object during interval | 50 |
+| `DOSSiteInterval` | Time interval for site count (seconds) | 1 |
+| `DOSBlockingPeriod` | How long to block an IP (seconds) | 10 |
+| `DOSEmailNotify` | Email address for notifications | - |
+| `DOSSystemCommand` | Command to run when IP is blocked | - |
+| `DOSLogDir` | Directory for temporary lock files | `/tmp` |
+
+---
+
+### Task 1: Modify DOSPageCount and DOSPageInterval
+
+**Objective:** Change settings so reloading a page more than twice in 20 seconds will blacklist the IP.
+
+**Steps:**
+
+1. **Edit the configuration file:**
+   ```bash
+   vi /etc/httpd/conf.d/mod_evasive.conf
+   ```
+
+2. **Find and modify these lines:**
+   ```apache
+   DOSPageCount        2
+   DOSPageInterval     20
+   ```
+   
+   This means: Block IP if same page is requested more than 2 times within 20 seconds.
+
+3. **Save the file** (`:wq` in vi)
+
+4. **Restart Apache:**
+   ```bash
+   systemctl restart httpd
+   ```
+
+5. **Test from your workstation:**
+   - Open your web server in a browser: `http://YOUR-SERVER-IP`
+   - Refresh the page quickly 3 times
+   - You should receive a **403 Forbidden** after the 2nd reload
+
+6. **Wait 10 seconds** (the default `DOSBlockingPeriod`)
+   - Try accessing the page again
+   - It should work - you're no longer blacklisted!
+
+---
+
+## Submission Requirement #2
+
+**Screenshot of the 403 message from Google Chrome Developer Mode (F12)**
+
+**How to capture this:**
+1. Press **F12** in Chrome to open Developer Tools
+2. Click on the **Network** tab
+3. Refresh your page multiple times rapidly
+4. Look for the request that shows **Status: 403**
+5. Click on it to see details
+6. Take a screenshot showing the 403 status and headers
+
+---
+
+### Task 2: Modify DOSSiteCount and DOSBlockingPeriod
+
+**Objective:** Configure mod_evasive to block based on total site requests (not just individual pages) and increase the blocking duration.
+
+**Example Configuration Changes:**
+
+1. **Edit the configuration file:**
+   ```bash
+   vi /etc/httpd/conf.d/mod_evasive.conf
+   ```
+
+2. **Modify these parameters:**
+   ```apache
+   DOSSiteCount        10
+   DOSSiteInterval     2
+   DOSBlockingPeriod   60
+   ```
+   
+   **What this does:**
+   - `DOSSiteCount 10`: Block if more than 10 requests to ANY page on the site
+   - `DOSSiteInterval 2`: Within a 2-second window
+   - `DOSBlockingPeriod 60`: Block the IP for 60 seconds (instead of 10)
+
+3. **Additional useful settings to enable:**
+   ```apache
+   DOSEmailNotify      admin@yourdomain.com
+   DOSSystemCommand    "su - user -c '/sbin/iptables -I INPUT -s %s -j DROP'"
+   DOSLogDir           "/var/log/mod_evasive"
+   ```
+   
+   - Email notifications when IPs are blocked
+   - Run iptables command to firewall-block the IP
+   - Custom log directory for mod_evasive
+
+4. **Create log directory if using custom location:**
+   ```bash
+   mkdir -p /var/log/mod_evasive
+   chown apache:apache /var/log/mod_evasive
+   ```
+
+5. **Restart Apache:**
+   ```bash
+   systemctl restart httpd
+   ```
+
+6. **Test the new configuration:**
+   - Open multiple browser tabs
+   - Rapidly request different pages on your server
+   - You should be blocked after hitting the `DOSSiteCount` threshold
+   - Notice the blocking period is now 60 seconds
+
+---
+
+## Submission Requirement #3
+
+Provide the following:
+
+1. **Explanation of the changes you made**
+   - What parameters did you modify?
+   - What values did you set them to?
+   - What behavior does this create?
+   
+   Example explanation:
+   ```
+   I modified the following parameters:
+   - DOSSiteCount: Changed from 50 to 10
+   - DOSSiteInterval: Changed from 1 to 2 seconds
+   - DOSBlockingPeriod: Changed from 10 to 60 seconds
+   
+   This configuration blocks any IP that makes more than 10 requests 
+   to any page on the site within 2 seconds, and blocks them for 
+   60 seconds instead of the default 10 seconds. This creates a 
+   more aggressive DoS protection suitable for a high-security environment.
+   ```
+
+2. **Screenshot of your mod_evasive.conf file**
+   - Show the modified configuration parameters
+   - Use: `cat /etc/httpd/conf.d/mod_evasive.conf`
+
+3. **Evidence that your IP was blocked**
+   - **Option A:** Screenshot from Chrome Developer Mode (F12) showing 403
+   - **Option B:** Log entries showing the blacklist event
+     ```bash
+     tail -30 /var/log/httpd/error_log
+     # or
+     journalctl -u httpd -n 30
+     ```
+
+---
+
+## Complete Configuration File Example
+
+Here's a complete example of a customized `mod_evasive.conf`:
+
+```apache
+<IfModule mod_evasive24.c>
+    # Load the module
+    LoadModule evasive20_module modules/mod_evasive24.so
+    
+    # Hash table size - number of top-level nodes for IP tracking
+    DOSHashTableSize    3097
+    
+    # Page-level protection
+    DOSPageCount        2
+    DOSPageInterval     20
+    
+    # Site-level protection
+    DOSSiteCount        10
+    DOSSiteInterval     2
+    
+    # Blocking duration
+    DOSBlockingPeriod   60
+    
+    # Email notification (optional)
+    DOSEmailNotify      admin@example.com
+    
+    # System command to run (optional - blocks at firewall level)
+    #DOSSystemCommand    "su - user -c '/sbin/iptables -I INPUT -s %s -j DROP'"
+    
+    # Log directory
+    DOSLogDir           "/tmp"
+    
+    # Whitelist trusted IPs (optional)
+    #DOSWhitelist        127.0.0.1
+    #DOSWhitelist        192.168.1.*
+</IfModule>
+```
+
+---
+
+## Testing Tips
+
+### Manual Testing Methods
+
+**Method 1: Browser Rapid Refresh**
+- Open your site in a browser
+- Rapidly press F5 or Ctrl+R to refresh
+- Monitor Developer Tools (F12) Network tab
+
+**Method 2: Command Line with curl**
+```bash
+for i in {1..20}; do curl -I http://YOUR-SERVER-IP; done
+```
+
+**Method 3: Apache Bench (ab)**
+```bash
+ab -n 100 -c 10 http://YOUR-SERVER-IP/
+```
+
+---
+
+## Troubleshooting
+
+### Module Not Loading
+
+**Check Apache syntax:**
+```bash
+httpd -t
+```
+
+**Check Apache error log:**
+```bash
+tail -f /var/log/httpd/error_log
+```
+
+**Verify module file exists:**
+```bash
+ls -l /etc/httpd/modules/mod_evasive24.so
+```
+
+### Not Getting Blocked
+
+**Possible causes:**
+1. Configuration thresholds too high
+2. Cache preventing rapid requests
+3. Accessing from whitelisted IP
+4. Module not actually loading
+
+**Debug steps:**
+```bash
+# Verify module is loaded
+httpd -M | grep evasive
+
+# Check configuration syntax
+httpd -t
+
+# Review current settings
+grep -v "^#" /etc/httpd/conf.d/mod_evasive.conf | grep -v "^$"
+```
+
+### 400 Bad Request Instead of 403
+
+- Update test.pl script to use HTTP/1.1 with Host header
+- Or test manually through browser instead
+
+---
+
+## Advanced Configuration Options
+
+### Email Notifications
+
+Enable email alerts when IPs are blocked:
+
+```apache
+DOSEmailNotify      security@yourdomain.com
+```
+
+**Requirements:**
+- Mail system must be configured on server
+- Consider using external SMTP relay for production
+
+### Firewall Integration
+
+Automatically add blocked IPs to iptables:
+
+```apache
+DOSSystemCommand    "su - user -c '/sbin/iptables -I INPUT -s %s -j DROP'"
+```
+
+**Note:** The `%s` is replaced with the blocked IP address.
+
+### Whitelist Trusted IPs
+
+Prevent blocking of trusted sources:
+
+```apache
+DOSWhitelist        127.0.0.1
+DOSWhitelist        192.168.1.*
+DOSWhitelist        10.0.17.0/24
+```
+
+Useful for:
+- Monitoring systems
+- Load balancers
+- Internal networks
+- Administrative IPs
+
+---
+
+## Security Considerations
+
+### Legitimate Traffic Concerns
+
+**Be careful with thresholds:**
+- Too aggressive: Block legitimate users (false positives)
+- Too lenient: Allow DoS attacks through
+- Test thoroughly before production deployment
+
+### Common Legitimate High-Request Scenarios
+
+- RSS feed readers
+- Search engine crawlers (consider whitelisting)
+- Monitoring systems
+- API consumers
+- Single-page applications with many assets
+
+### Best Practices
+
+1. **Start conservative** and tune based on traffic patterns
+2. **Monitor logs** for false positives
+3. **Whitelist** known good sources
+4. **Combine with other protections:**
+   - ModSecurity (application firewall)
+   - fail2ban (system-level protection)
+   - Rate limiting at load balancer/CDN
+   - CloudFlare or similar DDoS protection
+
+---
+
+## Comparison: mod_evasive vs Alternatives
+
+| Feature | mod_evasive | fail2ban | mod_qos | CloudFlare |
+|---------|-------------|----------|---------|------------|
+| **Type** | Apache module | System-level | Apache module | CDN/Cloud |
+| **Scope** | HTTP only | Multi-service | HTTP only | Full site |
+| **Granularity** | Per-page/site | Log-based | Request quality | Global |
+| **Speed** | Very fast | Moderate | Very fast | Fastest |
+| **Cost** | Free | Free | Free | Free tier available |
+| **Complexity** | Low | Medium | Medium | Low |
+
+---
+
+## Lab Deliverables Checklist
+
+Make sure you have all required submissions:
+
+- [ ] **Screenshot #1:** Log file showing IP blacklisted (Step 3)
+- [ ] **Screenshot #2:** Chrome Developer Mode showing 403 (Task 1)
+- [ ] **Screenshot #3:** Your modified mod_evasive.conf file (Task 2)
+- [ ] **Screenshot #4:** Evidence of IP blocking with new settings (Task 2)
+- [ ] **Written explanation** of your configuration changes
+
+---
+
+## Additional Resources
+
+- [mod_evasive Official Documentation](https://github.com/jzdziarski/mod_evasive)
+- [Apache Module Documentation](https://httpd.apache.org/docs/2.4/mod/)
+- [fail2ban Alternative](https://www.fail2ban.org/)
+- [OWASP DoS Prevention](https://owasp.org/www-community/attacks/Denial_of_Service)
+
+---
+
+## Next Steps
+
+After completing this lab, consider exploring:
+
+1. **fail2ban integration** for system-wide protection
+2. **ModSecurity rules** for application-layer security
+3. **Rate limiting** with nginx or HAProxy
+4. **DDoS mitigation services** (CloudFlare, AWS Shield)
+5. **Web Application Firewalls** (WAF) for comprehensive protection
+
+---
+
+## Summary
+
+You've now learned to:
+- Install and configure mod_evasive
+- Test DoS protection mechanisms
+- Customize blocking thresholds and durations
+- Monitor and troubleshoot blocked requests
+- Understand the balance between security and usability
+
+mod_evasive provides an effective first line of defense against simple DoS attacks and brute force attempts on Apache web servers.
