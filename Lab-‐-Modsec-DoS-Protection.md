@@ -8,6 +8,46 @@ This lab demonstrates the installation and configuration of mod_evasive on an Ap
 
 **Important Note for Rocky Linux 9:** mod_evasive is not available in the standard Rocky Linux 9 EPEL repositories. This guide provides multiple installation options including compiling from source, using older RPM packages, or alternative tools like fail2ban or mod_qos.
 
+## Quick Start (After Successful Compilation)
+
+If you've already successfully compiled mod_evasive20.so, here's what to do:
+
+1. **Verify the module exists:**
+```bash
+ls -la /usr/lib64/httpd/modules/mod_evasive20.so
+```
+
+2. **Check if LoadModule was auto-added:**
+```bash
+grep -r "evasive20" /etc/httpd/conf*
+```
+
+3. **Add configuration to httpd.conf:**
+```bash
+sudo vi /etc/httpd/conf/httpd.conf
+```
+
+Add after the LoadModule line:
+```apache
+<IfModule mod_evasive20.c>
+    DOSHashTableSize 3097
+    DOSPageCount 2
+    DOSPageInterval 1
+    DOSSiteCount 50
+    DOSSiteInterval 1
+    DOSBlockingPeriod 10
+    DOSLogDir "/tmp"
+</IfModule>
+```
+
+4. **Restart Apache and verify:**
+```bash
+sudo systemctl restart httpd
+sudo httpd -M | grep evasive
+```
+
+5. **Continue to Step 3 for testing**
+
 ### How mod_evasive Works
 
 The module creates an internal dynamic table of IP addresses and URIs, denying any single IP address from:
@@ -113,15 +153,44 @@ patch -p0 < apache24.patch
 sudo apxs -cia mod_evasive20.c
 ```
 
-5. Create configuration file:
-```bash
-sudo vi /etc/httpd/conf.d/mod_evasive.conf
+You should see output similar to:
+```
+Libraries have been installed in:
+   /usr/lib64/httpd/modules
+
+chmod 755 /usr/lib64/httpd/modules/mod_evasive20.so
+[activating module `evasive20' in /etc/httpd/conf/httpd.conf]
 ```
 
-Add the following content (note: when compiled from source, it creates `mod_evasive20.so`, not `mod_evasive24.so`):
-```apache
-LoadModule evasive20_module modules/mod_evasive20.so
+5. Verify the module was installed:
+```bash
+ls -la /usr/lib64/httpd/modules/mod_evasive20.so
+```
 
+Expected output:
+```
+-rwxr-xr-x 1 root root [size] [date] /usr/lib64/httpd/modules/mod_evasive20.so
+```
+
+6. Check if LoadModule was automatically added:
+```bash
+grep -r "evasive20" /etc/httpd/conf*
+```
+
+If you see the LoadModule line in `/etc/httpd/conf/httpd.conf`, the module is already loaded.
+
+7. Create configuration file:
+
+**Important:** The `apxs -cia` command automatically adds the LoadModule directive to `/etc/httpd/conf/httpd.conf`. You can either:
+
+**Option A: Use the auto-configured setup** (easier)
+Just add the configuration directives to httpd.conf:
+```bash
+sudo vi /etc/httpd/conf/httpd.conf
+```
+
+Find the line `LoadModule evasive20_module modules/mod_evasive20.so` and add the configuration below it:
+```apache
 <IfModule mod_evasive20.c>
     DOSHashTableSize 3097
     DOSPageCount 2
@@ -133,6 +202,39 @@ LoadModule evasive20_module modules/mod_evasive20.so
     DOSEmailNotify root@localhost
     DOSWhitelist 127.0.0.1
 </IfModule>
+```
+
+**Option B: Use a separate config file** (cleaner)
+Create `/etc/httpd/conf.d/mod_evasive.conf`:
+```bash
+sudo vi /etc/httpd/conf.d/mod_evasive.conf
+```
+
+Add the following content:
+```apache
+<IfModule mod_evasive20.c>
+    DOSHashTableSize 3097
+    DOSPageCount 2
+    DOSPageInterval 1
+    DOSSiteCount 50
+    DOSSiteInterval 1
+    DOSBlockingPeriod 10
+    DOSLogDir "/tmp"
+    DOSEmailNotify root@localhost
+    DOSWhitelist 127.0.0.1
+</IfModule>
+```
+
+**Note:** If you use Option B, you may want to remove the LoadModule line from httpd.conf and add it to the config file above the `<IfModule>` block.
+
+8. Restart Apache:
+```bash
+sudo systemctl restart httpd
+```
+
+9. Check for errors:
+```bash
+sudo systemctl status httpd
 ```
 
 #### Option 2: Use CentOS 7 RPM Package
@@ -456,6 +558,22 @@ Then recompile:
 ```bash
 sudo apxs -cia mod_evasive20.c
 ```
+
+### Compilation Warnings Are Normal
+
+You may see warnings like:
+```
+mod_evasive20.c:118:1: warning: no return statement in function returning non-void
+mod_evasive20.c:212:30: warning: format '%ld' expects argument of type 'long int'
+```
+
+These warnings are normal and do not prevent the module from working. As long as you see:
+```
+Libraries have been installed in:
+   /usr/lib64/httpd/modules
+```
+
+The compilation was successful!
 
 ### Alternative: Use Pre-Patched Fork
 
