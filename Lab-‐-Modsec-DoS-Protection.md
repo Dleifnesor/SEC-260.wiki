@@ -78,7 +78,7 @@ sudo vi /etc/httpd/conf.d/mod_evasive.conf
 
 Add the following content:
 ```apache
-<IfModule mod_evasive24.c>
+<IfModule mod_evasive20.c>
     DOSHashTableSize 3097
     DOSPageCount 2
     DOSPageInterval 1
@@ -110,12 +110,12 @@ If mod_evasive proves difficult, you can use:
 Check the module file exists:
 
 ```bash
-ls -la /usr/lib64/httpd/modules/mod_evasive24.so
+ls -la /usr/lib64/httpd/modules/mod_evasive20.so
 ```
 
 Or for 32-bit:
 ```bash
-ls -la /usr/lib/httpd/modules/mod_evasive24.so
+ls -la /usr/lib/httpd/modules/mod_evasive20.so
 ```
 
 ## Step 2 - Verifying the Installation
@@ -143,7 +143,7 @@ cat /etc/httpd/conf.d/mod_evasive.conf | head -n 5
 
 The first line should be (will be automatically added if you compiled from source):
 ```apache
-LoadModule evasive20_module modules/mod_evasive24.so
+LoadModule evasive20_module modules/mod_evasive20.so
 ```
 
 If not present, add it manually at the top of `/etc/httpd/conf.d/mod_evasive.conf`:
@@ -325,7 +325,7 @@ sudo systemctl restart httpd
 **Example Configuration:**
 
 ```apache
-<IfModule mod_evasive24.c>
+<IfModule mod_evasive20.c>
     DOSHashTableSize 3097
     DOSPageCount 2
     DOSPageInterval 20
