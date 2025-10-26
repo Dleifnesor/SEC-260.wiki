@@ -428,7 +428,42 @@ Jul 29 00:11:18 servername mod_evasive[18290]: Blacklisting address 127.0.0.1: p
 
 ## Step 4 - Customizing mod_evasive
 
+### Important: Create Configuration File First
+
+**If you compiled from source**, the configuration file doesn't exist yet. You need to create it first:
+
+```bash
+sudo cat > /etc/httpd/conf.d/mod_evasive.conf << 'EOF'
+LoadModule evasive20_module modules/mod_evasive20.so
+
+<IfModule mod_evasive20.c>
+    DOSHashTableSize 3097
+    DOSPageCount 2
+    DOSPageInterval 1
+    DOSSiteCount 50
+    DOSSiteInterval 1
+    DOSBlockingPeriod 10
+    DOSLogDir "/tmp"
+    DOSWhitelist 127.0.0.1
+</IfModule>
+EOF
+```
+
+Verify it was created:
+```bash
+cat /etc/httpd/conf.d/mod_evasive.conf
+```
+
+Test and restart:
+```bash
+sudo apachectl configtest
+sudo systemctl restart httpd
+sudo httpd -M | grep evasive
+```
+
 ### Configuration File Location
+
+Now you can edit the file for the lab tasks:
 
 ```bash
 sudo vi /etc/httpd/conf.d/mod_evasive.conf
