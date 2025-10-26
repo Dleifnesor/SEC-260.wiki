@@ -1,5 +1,14 @@
 # Apache mod_evasive Lab: DoS Protection
 
+## Lab Environment
+
+**Server IP Address:** `10.0.17.153`  
+**Operating System:** Rocky Linux  
+**Web Server:** Apache (httpd)  
+**Test URL:** `http://10.0.17.153`
+
+---
+
 ## Overview
 
 The **mod_evasive** Apache module (formerly known as mod_dosevasive) provides protection against DoS (Denial of Service), DDoS (Distributed Denial of Service), and brute force attacks on Apache web servers. It works by monitoring requests and taking evasive action when attack patterns are detected.
@@ -75,7 +84,193 @@ When these conditions are met:
 
 ### Step 1: Install mod_evasive
 
-**For CentOS 7 / Rocky Linux:**
+**Important: Rocky Linux Installation Issues**
+
+mod_evasive is not available in the standard EPEL repository for Rocky Linux 8/9. You have several options:
+
+**Option A: Install from Source**
+
+```bash
+# Install development tools
+dnf groupinstall "Development Tools" -y
+dnf install httpd-devel -y
+
+# Download mod_evasive source
+cd /tmp
+wget https://github.com/jzdziarski/mod_evasive/archive/master.zip
+unzip master.zip
+cd mod_evasive-master
+
+# Compile and install
+apxs -cia mod_evasive24.c
+
+# Verify installation
+ls -l /usr/lib64/httpd/modules/mod_evasive24.so
+```
+
+**Option B: Use Alternative DoS Protection**
+
+If mod_evasive proves difficult to install, consider these alternatives:
+
+1. **fail2ban with Apache filter** - System-wide protection
+   ```bash
+   dnf install fail2ban -y
+   ```
+
+2. **mod_qos** - Quality of Service module with rate limiting
+   ```bash
+   dnf install mod_qos -y
+   ```
+
+3. **mod_ratelimit** - Built-in Apache module (already available)
+   ```apache
+   # In your httpd.conf or virtual host
+   <Location />
+       SetOutputFilter RATE_LIMIT
+       SetEnv rate-limit 400
+   </Location>
+   ```
+
+**Option C: Try CentOS 7 Package (Compatibility Mode)**
+
+```bash
+# Download the CentOS 7 RPM
+wget http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+
+# Try to install (may have dependency issues)
+rpm -ivh mod_evasive-1.10.1-22.el7.x86_64.rpm
+
+# If dependencies fail, try forcing (use with caution)
+rpm -ivh --nodeps mod_evasive-1.10.1-22.el7.x86_64.rpm
+```
+
+**For CentOS 7 (if still using):**
+
+```bash
+sudo rpm -ivh http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+```
+
+**Verify EPEL repository (if using):**
+
+```bash
+yum repolist
+```
+
+---
+
+### Troubleshooting: Configuration File Missing
+
+If you see an error like:
+```
+ls: cannot access '/etc/httpd/conf.d/mod_evasive.conf': No such file or directory
+```
+
+This means mod_evasive wasn't properly installed. Try these steps:
+
+1. **Check if the module file exists:**
+   ```bash
+   find /usr/lib64/httpd/modules -name "*evasive*"
+   ```
+
+2. **If the module doesn't exist, you need to install it using one of the methods above**
+
+3. **If the module exists but config is missing, create the config file manually:**
+   ```bash
+   vi /etc/httpd/conf.d/mod_evasive.conf
+   ```
+   
+   Add this basic configuration:
+   ```apache
+   <IfModule mod_evasive24.c>
+       LoadModule evasive20_module modules/mod_evasive24.so
+       
+       DOSHashTableSize    3097
+       DOSPageCount        2
+       DOSPageInterval     1
+       DOSSiteCount        50
+       DOSSiteInterval     1
+       DOSBlockingPeriod   10
+       DOSLogDir           "/tmp"
+   </IfModule>
+   ```
+
+4. **Restart Apache and verify:**
+   ```bash
+   httpd -t
+   systemctl restart httpd
+   httpd -M | grep evasive
+   ```
+
+---
+
+### Alternative: Using fail2ban Instead
+
+If mod_evasive installation continues to be problematic, **fail2ban** is an excellent alternative:
+
+**Install fail2ban:**
+```bash
+dnf install epel-release -y
+dnf install fail2ban fail2ban-firewalld -y
+systemctl enable fail2ban
+systemctl start fail2ban
+```
+
+**Configure Apache protection:**
+```bash
+vi /etc/fail2ban/jail.local
+```
+
+Add:
+```ini
+[apache-auth]
+enabled = true
+port    = http,https
+logpath = /var/log/httpd/error_log
+
+[apache-badbots]
+enabled = true
+port    = http,https
+logpath = /var/log/httpd/access_log
+bantime = 600
+maxretry = 2
+
+[apache-noscript]
+enabled = true
+port    = http,https
+logpath = /var/log/httpd/error_log
+
+[apache-overflows]
+enabled = true
+port    = http,https
+logpath = /var/log/httpd/error_log
+maxretry = 2
+
+[apache-modsecurity]
+enabled = true
+port    = http,https
+logpath = /var/log/httpd/error_log
+maxretry = 2
+```
+
+**Restart fail2ban:**
+```bash
+systemctl restart fail2ban
+```
+
+**Test fail2ban:**
+```bash
+# Check status
+fail2ban-client status
+
+# Check banned IPs
+fail2ban-client status apache-badbots
+```
+
+---
+
+### Step 1 (Original): Install mod_evasive (CentOS 7 Only)
+
+**For CentOS 7:**
 
 Since EPEL no longer includes mod_evasive, install directly from the Fedora repository:
 
