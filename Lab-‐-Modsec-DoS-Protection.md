@@ -84,16 +84,64 @@ When these conditions are met:
 
 ### Step 1: Install mod_evasive
 
+### Step 1: Install mod_evasive
+
 **Important: Rocky Linux Installation Issues**
 
-mod_evasive is not available in the standard EPEL repository for Rocky Linux 8/9. You have several options:
+mod_evasive is not available in the standard EPEL repository for Rocky Linux 8/9. Follow the method that works for your system.
 
-**Option A: Install from Source**
+---
+
+**Method 1: Try EPEL First (Quickest if available)**
+
+```bash
+sudo dnf install epel-release -y
+sudo dnf install mod_evasive -y
+```
+
+If this fails with "No match for argument: mod_evasive", proceed to Method 2.
+
+---
+
+**Method 2: Direct RPM Installation (Recommended for Rocky Linux)**
+
+Step 1 - Install wget:
+```bash
+sudo dnf install wget -y
+```
+
+Step 2 - Download and install mod_evasive RPM:
+```bash
+cd /tmp
+wget http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+sudo rpm -ivh mod_evasive-1.10.1-22.el7.x86_64.rpm
+```
+
+If you get dependency errors, try:
+```bash
+sudo rpm -ivh --nodeps mod_evasive-1.10.1-22.el7.x86_64.rpm
+```
+
+**Note:** Using `--nodeps` skips dependency checks. Only use if necessary.
+
+---
+
+**Method 3: Using curl (Alternative to wget)**
+
+```bash
+cd /tmp
+curl -O http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+sudo rpm -ivh mod_evasive-1.10.1-22.el7.x86_64.rpm
+```
+
+---
+
+**Method 4: Compile from Source (Advanced)**
 
 ```bash
 # Install development tools
-dnf groupinstall "Development Tools" -y
-dnf install httpd-devel -y
+sudo dnf groupinstall "Development Tools" -y
+sudo dnf install httpd-devel wget unzip -y
 
 # Download mod_evasive source
 cd /tmp
@@ -102,58 +150,32 @@ unzip master.zip
 cd mod_evasive-master
 
 # Compile and install
-apxs -cia mod_evasive24.c
+sudo apxs -cia mod_evasive24.c
 
 # Verify installation
 ls -l /usr/lib64/httpd/modules/mod_evasive24.so
 ```
 
-**Option B: Use Alternative DoS Protection**
+---
 
-If mod_evasive proves difficult to install, consider these alternatives:
+**Verify Installation:**
 
-1. **fail2ban with Apache filter** - System-wide protection
-   ```bash
-   dnf install fail2ban -y
-   ```
-
-2. **mod_qos** - Quality of Service module with rate limiting
-   ```bash
-   dnf install mod_qos -y
-   ```
-
-3. **mod_ratelimit** - Built-in Apache module (already available)
-   ```apache
-   # In your httpd.conf or virtual host
-   <Location />
-       SetOutputFilter RATE_LIMIT
-       SetEnv rate-limit 400
-   </Location>
-   ```
-
-**Option C: Try CentOS 7 Package (Compatibility Mode)**
+After using any method above, verify mod_evasive is installed:
 
 ```bash
-# Download the CentOS 7 RPM
-wget http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
-
-# Try to install (may have dependency issues)
-rpm -ivh mod_evasive-1.10.1-22.el7.x86_64.rpm
-
-# If dependencies fail, try forcing (use with caution)
-rpm -ivh --nodeps mod_evasive-1.10.1-22.el7.x86_64.rpm
+rpm -qa | grep mod_evasive
 ```
 
-**For CentOS 7 (if still using):**
-
-```bash
-sudo rpm -ivh http://download-ib01.fedoraproject.org/pub/epel/7/x86_64/Packages/m/mod_evasive-1.10.1-22.el7.x86_64.rpm
+Expected output:
+```
+mod_evasive-1.10.1-22.el7.x86_64
 ```
 
-**Verify EPEL repository (if using):**
-
+Or check for the module file:
 ```bash
-yum repolist
+ls -l /etc/httpd/modules/mod_evasive24.so
+# or
+ls -l /usr/lib64/httpd/modules/mod_evasive24.so
 ```
 
 ---
