@@ -605,6 +605,71 @@ SELECT VERSION();
 
 ## IV. Troubleshooting
 
+### GPG Key Errors During Installation
+
+If you see GPG key errors like "Public key for mysql-community-server is not installed", you need to import the MySQL GPG keys.
+
+**Solution 1: Import the GPG Key Manually**
+```bash
+sudo rpm --import https://repo.mysql.com/RPM-GPG-KEY-mysql-2022
+sudo rpm --import https://repo.mysql.com/RPM-GPG-KEY-mysql-2023
+```
+
+Then try the installation again:
+```bash
+sudo dnf install -y mysql-community-server
+```
+
+**Solution 2: Install with --nogpgcheck (Less Secure)**
+
+If importing keys doesn't work, you can bypass GPG checking (not recommended for production):
+```bash
+sudo dnf install -y mysql-community-server --nogpgcheck
+```
+
+**Solution 3: Clean DNF Cache and Retry**
+```bash
+sudo dnf clean all
+sudo dnf makecache
+sudo rpm --import https://repo.mysql.com/RPM-GPG-KEY-mysql-2022
+sudo dnf install -y mysql-community-server
+```
+
+**Solution 4: Use the Correct Repository for Rocky 9**
+
+If you're on Rocky Linux 9, ensure you're using the EL9 repository:
+```bash
+# Remove old repository
+sudo dnf remove mysql80-community-release -y
+
+# Install correct repository for Rocky 9
+sudo dnf install -y https://dev.mysql.com/get/mysql80-community-release-el9-5.noarch.rpm
+
+# Import GPG keys
+sudo rpm --import https://repo.mysql.com/RPM-GPG-KEY-mysql-2023
+
+# Install MySQL
+sudo dnf install -y mysql-community-server
+```
+
+**Recommended: Just Use MariaDB Instead**
+
+Since you're seeing these issues with MySQL Community Server, the easiest solution is to use MariaDB (which is MySQL-compatible and works identically):
+
+```bash
+# Install MariaDB instead
+sudo dnf install mariadb-server mariadb -y
+
+# Start and enable
+sudo systemctl start mariadb
+sudo systemctl enable mariadb
+
+# Secure installation
+sudo mysql_secure_installation
+```
+
+MariaDB is fully compatible with MySQL commands and works seamlessly with PHP applications. All the MySQL commands in this guide work identically with MariaDB.
+
 ### MySQL Won't Start
 
 Check the error log:
