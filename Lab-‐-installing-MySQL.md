@@ -73,11 +73,40 @@ Install PHP with MySQL support:
 sudo dnf install php php-mysql
 ```
 
+**If you get "No match for argument: php-mysql" error:**
+
+You need to enable the PHP module first and then install the MySQL extension:
+
+```bash
+# Check available PHP versions
+dnf module list php
+
+# Enable PHP 8.1 or higher (adjust version as needed)
+sudo dnf module enable php:8.1 -y
+
+# Install PHP and MySQL support
+sudo dnf install php php-mysqlnd -y
+```
+
+**Note:** Use `php-mysqlnd` (MySQL Native Driver) instead of `php-mysql` on newer systems.
+
+**Alternative if still having issues:**
+```bash
+# Reset PHP module
+sudo dnf module reset php -y
+
+# Enable PHP 8.2
+sudo dnf module enable php:8.2 -y
+
+# Install PHP packages
+sudo dnf install php php-mysqlnd php-cli php-common -y
+```
+
 When prompted, type `Y` to install.
 
 **What this does:**
 - Installs PHP if not already present
-- Installs the `php-mysql` extension that allows PHP to communicate with MySQL/MariaDB
+- Installs the `php-mysqlnd` extension that allows PHP to communicate with MySQL/MariaDB
 
 ### Step 5: Restart Apache
 
@@ -669,6 +698,47 @@ sudo mysql_secure_installation
 ```
 
 MariaDB is fully compatible with MySQL commands and works seamlessly with PHP applications. All the MySQL commands in this guide work identically with MariaDB.
+
+### "No match for argument: php-mysql" Error
+
+If you get this error when trying to install `php-mysql`:
+
+**Solution 1: Use php-mysqlnd instead**
+```bash
+sudo dnf install php-mysqlnd -y
+```
+
+**Solution 2: Enable PHP module first**
+```bash
+# Check available PHP modules
+dnf module list php
+
+# Enable PHP (choose your version, e.g., 8.1 or 8.2)
+sudo dnf module enable php:8.1 -y
+
+# Install PHP with MySQL support
+sudo dnf install php php-mysqlnd -y
+```
+
+**Solution 3: Reset and reinstall**
+```bash
+sudo dnf module reset php -y
+sudo dnf module enable php:8.2 -y
+sudo dnf install php php-mysqlnd php-cli php-common -y
+sudo systemctl restart httpd
+```
+
+**Verify PHP MySQL extension is loaded:**
+```bash
+php -m | grep -i mysql
+```
+
+You should see output like:
+```
+mysqli
+mysqlnd
+pdo_mysql
+```
 
 ### MySQL Won't Start
 
