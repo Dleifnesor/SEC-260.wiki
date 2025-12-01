@@ -1,10 +1,155 @@
 # MySQL Installation and Basic Operations - Rocky Linux
 
-This guide covers installing MySQL on Rocky Linux and performing basic database operations including creating databases, tables, and managing records.
+This guide covers installing MySQL/MariaDB on Rocky Linux (LAMP Stack) and performing basic database operations including creating databases, tables, and managing records.
 
 ---
 
-## I. MySQL Installation on Rocky Linux
+## I. Installing MySQL on an Apache PHP Server (LAMP Stack)
+
+### Prerequisites
+
+1. Use your VM from the PHP Shell Lab (or any Rocky Linux VM with Apache installed)
+2. Ensure your server has an IP address and Internet connectivity
+3. If you previously installed PHP, you may also need the php-mysql package:
+   ```bash
+   dnf install php-mysql
+   ```
+
+### Step 1: Install MariaDB
+
+MariaDB is a community-developed fork of MySQL and is the default MySQL-compatible database for Rocky Linux.
+
+Install MariaDB server and client:
+```bash
+sudo dnf install mariadb-server mariadb
+```
+
+**What's being installed:**
+- `mariadb-server` - The database server
+- `mariadb` - The command-line client tools
+
+### Step 2: Start the MariaDB Service
+
+Start the service:
+```bash
+sudo systemctl start mariadb
+```
+
+Set MariaDB to start automatically on server boot:
+```bash
+sudo systemctl enable mariadb.service
+```
+
+Verify the service is running:
+```bash
+sudo systemctl status mariadb
+```
+
+### Step 3: Secure the MariaDB Installation
+
+Run the security configuration script:
+```bash
+sudo mysql_secure_installation
+```
+
+You'll be prompted with several questions:
+
+1. **Enter current password for root:** Press `Enter` (no password is set yet)
+2. **Switch to unix_socket authentication:** Type `n` and press Enter
+3. **Change the root password?** Type `Y` and press Enter
+4. **New password:** Enter a strong password and remember it!
+5. **Re-enter new password:** Confirm your password
+6. **Remove anonymous users?** Type `Y` and press Enter
+7. **Disallow root login remotely?** Type `Y` and press Enter
+8. **Remove test database?** Type `Y` and press Enter
+9. **Reload privilege tables now?** Type `Y` and press Enter
+
+**Security Best Practice:** Always respond "Y" to these prompts to secure your MySQL installation.
+
+### Step 4: Configure MySQL Support for PHP
+
+Install PHP with MySQL support:
+```bash
+sudo dnf install php php-mysql
+```
+
+When prompted, type `Y` to install.
+
+**What this does:**
+- Installs PHP if not already present
+- Installs the `php-mysql` extension that allows PHP to communicate with MySQL/MariaDB
+
+### Step 5: Restart Apache
+
+Restart Apache to load the new PHP MySQL extension:
+```bash
+sudo systemctl restart httpd.service
+```
+
+### Step 6: Test PHP Processing on Apache
+
+Create a new PHP info file to verify PHP and MySQL are working:
+```bash
+sudo vim /var/www/html/info.php
+```
+
+When the file opens, type in the following code:
+```php
+<?php
+phpinfo();
+?>
+```
+
+Save and close the file:
+- Press `Esc`
+- Type `:wq!`
+- Press `Enter`
+
+**Alternative using nano:**
+```bash
+sudo nano /var/www/html/info.php
+```
+Save with `Ctrl+X`, then `Y`, then `Enter`
+
+### Step 7: Verify the Installation
+
+Open a web browser and navigate to:
+```
+http://your-server-ip-address/info.php
+```
+
+You should see a PHP information page displaying all PHP configuration details, including MySQL/MariaDB support.
+
+**Look for these sections to confirm MySQL is working:**
+- Search for "mysql" or "mysqli" in the page
+- You should see the MySQL/MySQLi sections showing the extension is loaded
+
+### Step 8: Submit Screenshot
+
+**Take a screenshot showing:**
+- The URL bar with `http://your-server-ip/info.php`
+- The PHP info page displaying
+- MySQL/MySQLi sections visible (scroll down if needed)
+
+### Step 9: Secure Your Server (Important!)
+
+After verifying everything works, **remove or secure the info.php file** as it exposes sensitive system information:
+
+Option 1 - Delete it:
+```bash
+sudo rm /var/www/html/info.php
+```
+
+Option 2 - Restrict access:
+```bash
+sudo chmod 600 /var/www/html/info.php
+```
+
+---
+
+## II. Alternative: Installing MySQL Community Server (Optional)
+
+If you prefer MySQL Community Server instead of MariaDB, follow these steps:
 
 ### Step 1: Update System Packages
 
@@ -88,7 +233,7 @@ Enter your root password when prompted.
 
 ---
 
-## II. Basic MySQL Operations
+## III. Basic MySQL Operations
 
 ### Logging into MySQL Server
 
